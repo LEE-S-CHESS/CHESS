@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Chess 1v1</title>
+  <meta name="theme-color" content="#14100d">
+
+  <!-- ========== CSS ========== -->
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #14100d;
+      --card: #211a15;
+      --tx: #f0e4d2;
+      --mut: #a69584;
+      --ac: #e8cfa8;
+      --lt: #eadcc4;
+      --dk: #9a7454
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--tx);
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 14px 12px 28px
+    }
+
+    main {
+      width: min(100%, 560px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px
+    }
+
+    h1 {
+      font-size: 19px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline
+    }
+
+    h1 small {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--mut)
+    }
+
+    .pl {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 2px solid transparent;
+      transition: border-color .2s
+    }
+
+    .pl.on {
+      border-color: var(--ac)
+    }
+
+    .pl i {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--mut)
+    }
+
+    .pl.w i {
+      background: #fff8ea
+    }
+
+    .pl.b i {
+      background: #2b1c12
+    }
+
+    .pl span {
+      margin-left: auto;
+      font-size: 18px;
+      color: var(--mut);
+      letter-spacing: -3px;
+      white-space: nowrap;
+      overflow: hidden
+    }
+
+    .wrap {
+      position: relative
+    }
+
+    #board {
+      container-type: inline-size;
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      aspect-ratio: 1;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, .55), 0 0 0 1px rgba(234, 220, 196, .1);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent
+    }
+
+    .sq {
+      position: relative;
+      display: grid;
+      place-items: center;
+      cursor: pointer
+    }
+
+    .lt {
+      background: var(--lt)
+    }
+
+    .dk {
+      background: var(--dk)
+    }
+
+    .sq.last::before,
+    .sq.sel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(238, 176, 52, .45)
+    }
+
+    .sq.sel::before {
+      background: rgba(238, 176, 52, .75)
+    }
+
+    .sq.chk {
+      background-image: radial-gradient(circle, rgba(255, 40, 40, .85) 0, rgba(255, 40, 40, 0) 70%)
+    }
+
+    .sq.dot::after {
+      content: "";
+      position: absolute;
+      width: 30%;
+      height: 30%;
+      border-radius: 50%;
+      background: rgba(35, 20, 10, .32)
+    }
+
+    .sq.cap::after {
+      content: "";
+      position: absolute;
+      inset: 5%;
+      border-radius: 50%;
+      border: max(3px, 1cqw) solid rgba(35, 20, 10, .34)
+    }
+
+    .sq small {
+      position: absolute;
+      font-size: 2.6cqw;
+      font-weight: 700;
+      z-index: 1;
+      pointer-events: none
+    }
+
+    .sq small.r {
+      left: 5%;
+      top: 3%
+    }
+
+    .sq small.f {
+      right: 5%;
+      bottom: 2%
+    }
+
+    .lt small {
+      color: var(--dk)
+    }
+
+    .dk small {
+      color: var(--lt)
+    }
+
+    .pc {
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
+      font-size: 10.6cqw;
+      line-height: 1;
+      font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", "DejaVu Sans", serif
+    }
+
+    .pc.w {
+      color: #fff8ea;
+      text-shadow: 0 0 2px #1a0f08, 0 0 2px #1a0f08, 0 0 1px #1a0f08, 0 2px 3px rgba(0, 0, 0, .45)
+    }
+
+    .pc.b {
+      color: #2b1c12;
+      text-shadow: 0 1px 2px rgba(255, 236, 205, .3)
+    }
+
+    /* figures turn to face the player who moves next; the board itself never moves */
+    .rot .pc {
+      transform: rotate(180deg)
+    }
+
+    .rot .pc.w {
+      text-shadow: 0 0 2px #1a0f08, 0 0 2px #1a0f08, 0 0 1px #1a0f08, 0 -2px 3px rgba(0, 0, 0, .45)
+    }
+
+    .rot .pc.b {
+      text-shadow: 0 -1px 2px rgba(255, 236, 205, .3)
+    }
+
+    .anim .pc {
+      animation: faceBottom .45s ease
+    }
+
+    .anim.rot .pc {
+      animation-name: faceTop
+    }
+
+    @keyframes faceBottom {
+      from {
+        transform: rotate(180deg)
+      }
+
+      to {
+        transform: rotate(0)
+      }
+    }
+
+    @keyframes faceTop {
+      from {
+        transform: rotate(0)
+      }
+
+      to {
+        transform: rotate(180deg)
+      }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+
+      .anim .pc,
+      .anim.rot .pc {
+        animation: none
+      }
+    }
+
+    #ov.up {
+      transform: rotate(180deg)
+    }
+
+    #ov {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-content: center;
+      justify-items: center;
+      gap: 14px;
+      text-align: center;
+      border-radius: 14px;
+      background: rgba(16, 11, 8, .74);
+      backdrop-filter: blur(4px);
+      color: var(--tx);
+      z-index: 5
+    }
+
+    #ov.show {
+      display: grid
+    }
+
+    #ov h2 {
+      font-size: 24px;
+      padding: 0 16px
+    }
+
+    .ch {
+      display: flex;
+      gap: 10px
+    }
+
+    #st {
+      text-align: center;
+      font-weight: 600;
+      min-height: 1.4em
+    }
+
+    .bar {
+      display: flex;
+      gap: 8px
+    }
+
+    button {
+      flex: 1;
+      font: inherit;
+      font-weight: 600;
+      color: var(--tx);
+      background: var(--card);
+      border: 1px solid rgba(234, 220, 196, .12);
+      border-radius: 12px;
+      padding: 10px 14px;
+      cursor: pointer
+    }
+
+    button:active {
+      transform: scale(.97)
+    }
+
+    button.pri {
+      background: var(--ac);
+      border-color: transparent;
+      color: #1d140d
+    }
+
+    .pp {
+      font: 34px/1.2 "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", serif;
+      padding: 4px 14px
+    }
+
+    #mv {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 10px 12px;
+      max-height: 112px;
+      overflow: auto;
+      color: var(--mut);
+      font-size: 14px;
+      line-height: 1.8
+    }
+
+    #mv b {
+      color: var(--tx);
+      font-weight: 500;
+      margin: 0 3px 0 8px
+    }
+  </style>
+</head>
+
+<!-- ========== HTML ========== -->
+
+<body>
+  <main>
+    <h1>Chess <small>2 players, same screen</small></h1>
+    <div class="pl b" id="top"></div>
+    <div class="wrap">
+      <div id="board"></div>
+      <div id="ov"></div>
+    </div>
+    <div class="pl w" id="bot"></div>
+    <div id="st"></div>
+    <div class="bar">
+      <button id="undo">Undo</button>
+      <button id="flip">Flip board</button>
+      <button id="new" class="pri">New game</button>
+    </div>
+    <div id="mv"></div>
+  </main>
+
+  <!-- ========== JAVASCRIPT ========== -->
+  <script>
+    // Board = array of 64 squares, index 0 = a8, 63 = h1. Capital letters = white, lowercase = black.
+    const G = { K: '♚\uFE0E', Q: '♛\uFE0E', R: '♜\uFE0E', B: '♝\uFE0E', N: '♞\uFE0E', P: '♟\uFE0E' };
+    const $ = id => document.getElementById(id), FL = 'abcdefgh';
+    const sq = i => FL[i & 7] + (8 - (i >> 3));
+    const isW = p => p === p.toUpperCase();
+    const ok = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+    const D = { N: [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]], B: [[-1, -1], [-1, 1], [1, -1], [1, 1]], R: [[-1, 0], [1, 0], [0, -1], [0, 1]] };
+    D.Q = D.K = D.B.concat(D.R);
+
+    const init = () => ({ b: [...'rnbqkbnr', ...'pppppppp', ...Array(32).fill(''), ...'PPPPPPPP', ...'RNBQKBNR'], turn: 'w', castle: { K: 1, Q: 1, k: 1, q: 1 }, ep: -1, half: 0 });
+    let g = init(), hist = [], sel = -1, moves = [], promo = null, end = '', hideEnd = 0, flip = false, turned = false;
+
+    // Is square s attacked by white (w=true) or black (w=false)?
+    function att(b, s, w) {
+      const r = s >> 3, c = s & 7, pr = r + (w ? 1 : -1), f = k => w ? k : k.toLowerCase();
+      for (const dc of [-1, 1]) if (ok(pr, c + dc) && b[pr * 8 + c + dc] === f('P')) return true;
+      for (const [d, k] of [[D.N, 'N'], [D.K, 'K']]) for (const [dr, dc] of d) if (ok(r + dr, c + dc) && b[(r + dr) * 8 + c + dc] === f(k)) return true;
+      for (const [d, k] of [[D.B, 'B'], [D.R, 'R']]) for (const [dr, dc] of d) {
+        let rr = r + dr, cc = c + dc;
+        while (ok(rr, cc)) { const x = b[rr * 8 + cc]; if (x) { if (x === f(k) || x === f('Q')) return true; break } rr += dr; cc += dc }
+      }
+      return false;
+    }
+
+    // Moves a piece could make ignoring whether its own king ends up in check
+    function pseudo(g, s) {
+      const b = g.b, p = b[s], w = isW(p), t = p.toUpperCase(), r = s >> 3, c = s & 7, out = [];
+      const add = (to, x) => out.push({ f: s, t: to, ...x });
+      if (t === 'P') {
+        const d = w ? -1 : 1, last = w ? 0 : 7;
+        const push = (to, x) => { if (to >> 3 === last) for (const q of 'QRBN') add(to, { ...x, pr: w ? q : q.toLowerCase() }); else add(to, x) };
+        if (ok(r + d, c) && !b[(r + d) * 8 + c]) { push((r + d) * 8 + c); if (r === (w ? 6 : 1) && !b[(r + 2 * d) * 8 + c]) add((r + 2 * d) * 8 + c) }
+        for (const dc of [-1, 1]) if (ok(r + d, c + dc)) {
+          const to = (r + d) * 8 + c + dc, o = b[to];
+          if (o && isW(o) !== w) push(to); else if (!o && to === g.ep) push(to, { ep: r * 8 + c + dc }); // en passant
+        }
+      } else if (t === 'N' || t === 'K') {
+        for (const [dr, dc] of D[t]) if (ok(r + dr, c + dc)) { const o = b[(r + dr) * 8 + c + dc]; if (!o || isW(o) !== w) add((r + dr) * 8 + c + dc) }
+        if (t === 'K' && s === (w ? 60 : 4) && !att(b, s, !w)) { // castling
+          const R = w ? 'R' : 'r';
+          if (g.castle[w ? 'K' : 'k'] && !b[s + 1] && !b[s + 2] && b[s + 3] === R && !att(b, s + 1, !w)) add(s + 2, { rk: [s + 3, s + 1] });
+          if (g.castle[w ? 'Q' : 'q'] && !b[s - 1] && !b[s - 2] && !b[s - 3] && b[s - 4] === R && !att(b, s - 1, !w)) add(s - 2, { rk: [s - 4, s - 1] });
+        }
+      } else for (const [dr, dc] of D[t]) {
+        let rr = r + dr, cc = c + dc;
+        while (ok(rr, cc)) { const o = b[rr * 8 + cc]; if (!o || isW(o) !== w) add(rr * 8 + cc); if (o) break; rr += dr; cc += dc }
+      }
+      return out;
+    }
+
+    // Returns a new game state after move m
+    function apply(g, m) {
+      const b = g.b.slice(), p = b[m.f], w = isW(p), cap = b[m.t] || (m.ep != null ? b[m.ep] : '');
+      const n = { b, turn: w ? 'b' : 'w', castle: { ...g.castle }, ep: -1, half: (p.toUpperCase() === 'P' || cap) ? 0 : g.half + 1 };
+      b[m.t] = m.pr || p; b[m.f] = '';
+      if (m.ep != null) b[m.ep] = '';
+      if (m.rk) { b[m.rk[1]] = b[m.rk[0]]; b[m.rk[0]] = '' }
+      if (p.toUpperCase() === 'P' && Math.abs(m.t - m.f) === 16) n.ep = (m.f + m.t) / 2;
+      const c = n.castle;
+      if (p === 'K') c.K = c.Q = 0; if (p === 'k') c.k = c.q = 0;
+      for (const s of [m.f, m.t]) { if (s === 63) c.K = 0; if (s === 56) c.Q = 0; if (s === 7) c.k = 0; if (s === 0) c.q = 0 }
+      return n;
+    }
+
+    function legal(g, s) {
+      const p = g.b[s]; if (!p || isW(p) !== (g.turn === 'w')) return [];
+      return pseudo(g, s).filter(m => { const n = apply(g, m); return !att(n.b, n.b.indexOf(isW(p) ? 'K' : 'k'), !isW(p)) });
+    }
+    const all = g => g.b.flatMap((p, s) => p ? legal(g, s) : []);
+    const chk = g => att(g.b, g.b.indexOf(g.turn === 'w' ? 'K' : 'k'), g.turn !== 'w');
+    const key = g => g.b.map(x => x || '.').join('') + g.turn + Object.values(g.castle).join('') + g.ep;
+
+    // Returns the result text if the game is over, otherwise ''
+    function over() {
+      if (!all(g).length) return chk(g) ? (g.turn === 'w' ? 'Black' : 'White') + ' wins by checkmate' : 'Draw by stalemate';
+      const x = g.b.filter(p => p && p.toUpperCase() !== 'K').map(p => p.toUpperCase());
+      if (!x.length || x.length === 1 && 'BN'.includes(x[0])) return 'Draw, not enough pieces';
+      if (g.half >= 100) return 'Draw by 50-move rule';
+      if ([...hist, g].filter(h => key(h) === key(g)).length >= 3) return 'Draw by repetition';
+      return '';
+    }
+
+    function play(m) {
+      const p = g.b[m.f], t = p.toUpperCase(), n = apply(g, m), cap = g.b[m.t] || m.ep != null;
+      let s = '';
+      if (m.rk) s = m.t > m.f ? 'O-O' : 'O-O-O';
+      else {
+        if (t === 'P') { if (cap) s = FL[m.f & 7] }
+        else {
+          s = t;
+          const o = all(g).filter(x => x.t === m.t && x.f !== m.f && g.b[x.f] === p);
+          if (o.length) s += o.every(x => (x.f & 7) !== (m.f & 7)) ? FL[m.f & 7] : o.every(x => (x.f >> 3) !== (m.f >> 3)) ? 8 - (m.f >> 3) : sq(m.f);
+        }
+        if (cap) s += 'x';
+        s += sq(m.t);
+        if (m.pr) s += '=' + m.pr.toUpperCase();
+      }
+      n.san = s; n.last = { f: m.f, t: m.t };
+      hist.push(g); g = n; sel = -1; moves = []; hideEnd = 0;
+      end = over();
+      n.san += end.includes('checkmate') ? '#' : chk(n) ? '+' : '';
+      render();
+    }
+
+    const ST = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
+    const lost = col => Object.entries(ST).map(([k, n]) => G[k].repeat(Math.max(0, n - g.b.filter(x => x === (col === 'w' ? k : k.toLowerCase())).length))).join('');
+
+    function render() {
+      const B = $('board'); B.innerHTML = '';
+      // figures face the player who is up next (their seat is at the top: black normally, white after a flip)
+      const rot = g.turn === (flip ? 'w' : 'b');
+      B.className = (rot ? 'rot' : '') + (rot !== turned ? ' anim' : '');
+      turned = rot;
+      const k = chk(g) ? g.b.indexOf(g.turn === 'w' ? 'K' : 'k') : -1, lm = g.last || {};
+      for (let i = 0; i < 64; i++) {
+        const s = flip ? 63 - i : i, r = s >> 3, c = s & 7, p = g.b[s], d = document.createElement('div'), mv = moves.find(m => m.t === s);
+        d.className = 'sq ' + ((r + c) % 2 ? 'dk' : 'lt') + (s === lm.f || s === lm.t ? ' last' : '') + (s === sel ? ' sel' : '') + (s === k ? ' chk' : '') + (mv ? (p || mv.ep != null ? ' cap' : ' dot') : '');
+        d.dataset.s = s;
+        if (i % 8 === 0) d.innerHTML += `<small class=r>${8 - r}</small>`;
+        if (i > 55) d.innerHTML += `<small class=f>${FL[c]}</small>`;
+        if (p) d.innerHTML += `<span class="pc ${isW(p) ? 'w' : 'b'}">${G[p.toUpperCase()]}</span>`;
+        B.append(d);
+      }
+      for (const [id, x] of [['top', flip ? 'w' : 'b'], ['bot', flip ? 'b' : 'w']]) {
+        const e = $(id);
+        e.className = 'pl ' + x + (g.turn === x && !end ? ' on' : '');
+        e.innerHTML = `<i></i><b>${x === 'w' ? 'White' : 'Black'}</b><span>${lost(x === 'w' ? 'b' : 'w')}</span>`;
+      }
+      $('st').textContent = end || (g.turn === 'w' ? 'White' : 'Black') + ' to move' + (chk(g) ? ' (check)' : '');
+      const ov = $('ov');
+      if (promo) {
+        ov.className = 'show';
+        ov.classList.toggle('up', rot); ov.innerHTML = '<h2>Promote to</h2><div class=ch>' + promo.map(m => `<button class=pp data-p="${m.pr}">${G[m.pr.toUpperCase()]}</button>`).join('') + '</div>';
+      } else if (end && !hideEnd) {
+        ov.className = 'show';
+        ov.innerHTML = `<h2>${end}</h2><div class=ch><button class=pri id=again>Play again</button><button id=view>View board</button></div>`;
+      } else ov.className = '';
+      const line = [...hist, g].slice(1).map(x => x.san);
+      $('mv').innerHTML = line.length ? line.map((s, i) => (i % 2 ? '' : `<b>${i / 2 + 1}.</b>`) + s).join(' ') : 'Moves show up here.';
+      $('mv').scrollTop = 1e5;
+    }
+
+    function reset() { g = init(); hist = []; sel = -1; moves = []; promo = null; end = ''; hideEnd = 0; render() }
+    function undo() { if (!hist.length) return; g = hist.pop(); sel = -1; moves = []; promo = null; hideEnd = 0; end = over(); render() }
+
+    $('board').onclick = e => {
+      const q = e.target.closest('.sq'); if (!q || end || promo) return;
+      const s = +q.dataset.s, m = moves.filter(x => x.t === s);
+      if (sel >= 0 && m.length) { if (m[0].pr) { promo = m; render() } else play(m[0]); return }
+      const p = g.b[s];
+      if (p && isW(p) === (g.turn === 'w') && s !== sel) { sel = s; moves = legal(g, s) } else { sel = -1; moves = [] }
+      render();
+    };
+    $('ov').onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) { if (promo && e.target.id === 'ov') { promo = null; render() } return }
+      if (b.dataset.p) { const m = promo.find(x => x.pr === b.dataset.p); promo = null; play(m) }
+      else if (b.id === 'again') reset();
+      else if (b.id === 'view') { hideEnd = 1; render() }
+    };
+    $('new').onclick = reset; $('undo').onclick = undo; $('flip').onclick = () => { flip = !flip; render() };
+    render();
+  </script>
+</body>
+
+</html>
